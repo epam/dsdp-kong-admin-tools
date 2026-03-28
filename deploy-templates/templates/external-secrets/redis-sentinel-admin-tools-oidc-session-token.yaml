@@ -1,0 +1,19 @@
+{{- $vaultKey := printf "%s/%s/%s" .Release.Namespace .Release.Name .Values.plugins.oidc.secretName }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .Release.Name }}-{{ .Values.plugins.oidc.secretName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  refreshInterval: 30m
+  secretStoreRef:
+    kind: {{ .Values.eso.secretStore.kind }}
+    name: {{ .Values.eso.secretStore.name }}-{{ .Values.clusterName }}
+  target:
+    name: {{ .Release.Name }}-{{ .Values.plugins.oidc.secretName }}
+    creationPolicy: Owner
+  data:
+  - secretKey: token
+    remoteRef:
+      key: {{ $vaultKey }}
+      property: token

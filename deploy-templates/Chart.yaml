@@ -1,0 +1,16 @@
+apiVersion: v2
+appVersion: "2.2"
+description: The Cloud-Native Ingress and API-management
+engine: gotpl
+home: https://konghq.com/
+icon: https://s3.amazonaws.com/downloads.kong/universe/assets/icon-kong-inc-large.png
+maintainers:
+- email: harry@konghq.com
+  name: hbagdi
+- email: traines@konghq.com
+  name: rainest
+type: application
+sources:
+  - https://konghq.com
+name: kong-admin-tools
+version: 1.12.0

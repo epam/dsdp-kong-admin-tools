@@ -1,0 +1,23 @@
+{{- if .Values.hpa.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "kong.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "kong.metaLabels" . | nindent 6 }}
+spec:
+  scaleTargetRef:
+    kind: Deployment
+    name: {{ template "kong.fullname" . }}
+    apiVersion: apps/v1
+  minReplicas: {{ .Values.hpa.minReplicas }}
+  maxReplicas: {{ .Values.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
+{{- end }}
