@@ -174,7 +174,7 @@ local function introspect(oidcConfig)
 end
 
 local function make_oidc(oidcConfig)
-  local res, err, target_url = require("resty.openidc").authenticate(oidcConfig, nil, oidcConfig.unauth_action, oidcConfig.session_opts)
+  local res, err, target_url, session = require("resty.openidc").authenticate(oidcConfig, nil, oidcConfig.unauth_action, oidcConfig.session_opts)
   if err then
     if err == "unauthorized request" then
       ngx.log(ngx.INFO, "OidcHandler unauthorized request to " .. target_url)
@@ -184,7 +184,7 @@ local function make_oidc(oidcConfig)
       ngx.log(ngx.DEBUG, "Entering recovery page: " .. oidcConfig.recovery_page_path)
       ngx.redirect(oidcConfig.recovery_page_path)
     end
-	  ngx.log(ngx.DEBUG, "Error while requesting " .. ngx.var.request_uri)
+    ngx.log(ngx.DEBUG, "Error while requesting " .. ngx.var.request_uri)
     utils.exit(500, err, ngx.HTTP_INTERNAL_SERVER_ERROR)
   end
   return res

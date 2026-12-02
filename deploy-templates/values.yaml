@@ -17,6 +17,11 @@ global:
 
 clusterName: dev
 
+certificate:
+  sentinel:
+    enabled: false
+  issuerName: ""
+
 container:
   resources:
     requests: {}
@@ -32,6 +37,14 @@ hpa:
   minReplicas: 1
   maxReplicas: 3
 
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - podSelector:
+        matchLabels:
+          app: istio-ingressgateway
+  extraIngressFrom: []
+
 istio:
   requestsLimitsEnabled: true
   sidecar:
@@ -42,7 +55,7 @@ istio:
 
 replicas: 1
 
-extraTrafficExcludeOutboundPorts: 6379,9097,1337
+extraTrafficExcludeOutboundPorts: 6379,6380,9097,1337
 
 db:
   port: 5432
@@ -51,7 +64,24 @@ sentinel:
   port: 26379
   secret: redis-auth
   ssl:
+    # Enable TLS transport encryption between Kong and Redis Sentinel.
+    # When true, REDIS_USE_TLS=true is injected and the CA cert is mounted
+    # from the key "cacert" in .Values.sentinel.secret.
     enabled: false
+    # Verify the Redis/Sentinel server certificate against the CA mounted from
+    # sentinel.secret key "cacert".  Set to true only when Sentinel presents a
+    # CA-signed certificate.  Leave false (default) for self-signed / internal
+    # PKI certificates to avoid handshake failures.
+    verify: false
+    mtls:
+      # Enable mutual TLS so Redis Sentinel also authenticates Kong via a client certificate.
+      # Requires sentinel.ssl.enabled=true.
+      # The client certificate and key are sourced from a DEDICATED Kubernetes Secret
+      # (certSecret below) — separate from sentinel.secret — so they can be
+      # rotated independently without touching auth credentials.
+      # Expected Secret keys: "cert" (PEM cert) and "key" (PEM private key).
+      enabled: false
+      certSecret: redis-mtls-certs
 
 # -----------------------------------------------------------------------------
 # Deployment parameters
@@ -102,7 +132,12 @@ env:
   nginx_proxy_proxy_buffers: 8 512k
   nginx_http_large_client_header_buffers: 16 512k
   nginx_http_client_header_buffer_size: 256k
-  nginx_main_env: REDIS_AUTH_SECRET; env OIDC_SESSION_SECRET
+  # Each "env VAR" entry adds an nginx `env VAR;` directive so OpenResty's
+  # os.getenv() can read it from Lua.  All Redis/OIDC runtime secrets and
+  # TLS flags must be listed here; values are injected via container env vars
+  # (see kong.no_daemon_env in _helpers.tpl).
+  nginx_main_env: REDIS_AUTH_SECRET; env REDIS_AUTH_USER; env REDIS_USE_TLS; env REDIS_SSL_VERIFY; env REDIS_SSL_CA_CERT; env REDIS_USE_MTLS; env REDIS_SSL_CERT; env REDIS_SSL_KEY; env OIDC_SESSION_SECRET
+  vaults: env
   # Level of logging for the controller. Allowed values are
   # trace, debug, info, warn, error, fatal and panic. (default "info")
   log_level: warn
@@ -584,10 +619,15 @@ serviceMonitor:
   # Specifies whether ServiceMonitor for Prometheus operator should be created
   enabled: false
   interval: 15s
-  # labels:
-  #   foo: bar
-  # targetLabels:
-  #   - foo
+  kiali:
+    enabled: false
+    interval: 15s
+    scrapePath: /stats/prometheus
+    port: 15090
+
+tracing:
+  enabled: false
+  samplingRate: "1.0"
 
 # -----------------------------------------------------------------------------
 # Kong Enterprise parameters

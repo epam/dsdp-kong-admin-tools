@@ -88,7 +88,27 @@ function M.get_redirect_uri_path(ngx)
   return tackle_slash(drop_query())
 end
 
+local function first_token(header_value)
+  if not header_value then return nil end
+  return string.match(header_value, "^[^,%s]+")
+end
+
+function M.get_redirect_uri(ngx, redirect_uri_path)
+  local h = ngx.req.get_headers()
+  local port = first_token(h["X-Forwarded-Port"])
+  local scheme
+  if port == "443" or port == "8443" then
+    scheme = "https"
+  else
+    scheme = first_token(h["X-Forwarded-Proto"]) or ngx.var.scheme
+  end
+  local host = first_token(h["X-Forwarded-Host"]) or ngx.var.host
+  return scheme .. "://" .. host .. redirect_uri_path
+end
+
 function M.get_options(config, ngx)
+  local redirect_uri_path = config.redirect_uri_path or M.get_redirect_uri_path(ngx)
+  local computed_redirect_uri = config.redirect_uri or M.get_redirect_uri(ngx, redirect_uri_path)
   return {
     client_id = config.client_id,
     client_secret = config.client_secret,
@@ -99,8 +119,8 @@ function M.get_options(config, ngx)
     introspection_endpoint_auth_method = config.introspection_endpoint_auth_method,
     bearer_only = config.bearer_only,
     realm = config.realm,
-    redirect_uri_path = config.redirect_uri_path or M.get_redirect_uri_path(ngx),
-    --redirect_uri = config.redirect_uri or ngx.var.request_uri,
+    redirect_uri_path = redirect_uri_path,
+    redirect_uri = computed_redirect_uri,
     scope = config.scope,
     response_type = config.response_type,
     ssl_verify = config.ssl_verify,

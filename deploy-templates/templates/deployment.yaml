@@ -24,7 +24,7 @@ spec:
     type: {{ .Values.global.deploymentStrategy | default "RollingUpdate" }}
   template:
     metadata:
-      {{- if or (.Values.podAnnotations) (.Values.istio.sidecar.enabled) (.Values.ingressController.admissionWebhook.enabled) (and (not .Values.ingressController.enabled) (eq .Values.env.database "off" )) }}
+      {{- if or (.Values.podAnnotations) (.Values.istio.sidecar.enabled) (.Values.ingressController.admissionWebhook.enabled) (.Values.serviceMonitor.enabled) (and (not .Values.ingressController.enabled) (eq .Values.env.database "off" )) }}
       annotations:
         {{- if .Values.ingressController.admissionWebhook.enabled }}
         checksum/admission-webhook.yaml: {{ include (print $.Template.BasePath "/admission-webhook.yaml") . | sha256sum }}
@@ -42,6 +42,9 @@ spec:
         {{- if .Values.istio.sidecar.enabled }}
         sidecar.istio.io/inject: "true"
         traffic.sidecar.istio.io/excludeOutboundPorts: {{ include "traffic.excludeOutboundPorts" . | squote }}
+        {{- if .Values.serviceMonitor.enabled }}
+        traffic.sidecar.istio.io/excludeInboundPorts: "9542"
+        {{- end }}
         {{- if .Values.istio.requestsLimitsEnabled }}
         {{- include "kong.istioResources" . | nindent 8 }}
         {{- else }}

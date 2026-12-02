@@ -1,3 +1,6 @@
+{{- define "kong-admin-tools.certificate.sentinelSecretName" -}}
+{{- printf "%s-client-tls-sentinel" (include "kong.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end }}
 {{/* vim: set filetype=mustache: */}}
 {{/*
 Create a default fully qualified app name.
@@ -310,15 +313,21 @@ The name of the service used for the ingress controller's validation webhook
     secretName: {{ .name }}
 {{- end }}
 {{- if .Values.sentinel.ssl.enabled }}
-- name: redis-ssl
+- name: redis-ssl-ca
   secret:
-    secretName: {{ .Values.sentinel.secret }}
+    secretName: {{ if .Values.certificate.sentinel.enabled }}{{ include "kong-admin-tools.certificate.sentinelSecretName" . }}{{ else }}{{ .Values.sentinel.secret }}{{ end }}
     items:
-      - key: cacert
+      - key: {{ if .Values.certificate.sentinel.enabled }}ca.crt{{ else }}cacert{{ end }}
         path: ca.crt
-      - key: cert
+{{- end }}
+{{- if and .Values.sentinel.ssl.enabled (or .Values.certificate.sentinel.enabled .Values.sentinel.ssl.mtls.enabled) }}
+- name: redis-ssl-mtls
+  secret:
+    secretName: {{ if .Values.certificate.sentinel.enabled }}{{ include "kong-admin-tools.certificate.sentinelSecretName" . }}{{ else }}{{ .Values.sentinel.ssl.mtls.certSecret }}{{ end }}
+    items:
+      - key: {{ if .Values.certificate.sentinel.enabled }}tls.crt{{ else }}cert{{ end }}
         path: client.crt
-      - key: key
+      - key: {{ if .Values.certificate.sentinel.enabled }}tls.key{{ else }}key{{ end }}
         path: client.key
 {{- end }}
 {{- end -}}
@@ -379,8 +388,13 @@ The name of the service used for the ingress controller's validation webhook
 {{- end }}
 
 {{- if .Values.sentinel.ssl.enabled }}
-- name: redis-ssl
+- name: redis-ssl-ca
   mountPath: /etc/redis/certs
+  readOnly: true
+{{- end }}
+{{- if and .Values.sentinel.ssl.enabled (or .Values.certificate.sentinel.enabled .Values.sentinel.ssl.mtls.enabled) }}
+- name: redis-ssl-mtls
+  mountPath: /etc/redis/mtls
   readOnly: true
 {{- end }}
 {{- end -}}
@@ -473,6 +487,11 @@ Use the Pod security context defined in Values or set the UID by default
 {{- template "kong.env" . }}
 - name: KONG_NGINX_DAEMON
   value: "off"
+- name: REDIS_AUTH_USER
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.sentinel.secret }}
+      key: username
 - name: REDIS_AUTH_SECRET
   valueFrom:
     secretKeyRef:
@@ -487,13 +506,17 @@ Use the Pod security context defined in Values or set the UID by default
 - name: REDIS_USE_TLS
   value: "{{ .Values.sentinel.ssl.enabled }}"
 - name: REDIS_SSL_VERIFY
-  value: "true"
-- name: REDIS_SSL_CERT
-  value: "/etc/redis/certs/client.crt"
-- name: REDIS_SSL_KEY
-  value: "/etc/redis/certs/client.key"
+  value: "{{ .Values.sentinel.ssl.verify }}"
 - name: REDIS_SSL_CA_CERT
   value: "/etc/redis/certs/ca.crt"
+{{- if or .Values.certificate.sentinel.enabled .Values.sentinel.ssl.mtls.enabled }}
+- name: REDIS_USE_MTLS
+  value: "true"
+- name: REDIS_SSL_CERT
+  value: "/etc/redis/mtls/client.crt"
+- name: REDIS_SSL_KEY
+  value: "/etc/redis/mtls/client.key"
+{{- end }}
 {{- end }}
 {{- end -}}
 
@@ -644,6 +667,11 @@ TODO: remove legacy admin listen behavior at a future date
 
 {{- $_ := set $autoEnv "KONG_PLUGINS" (include "kong.plugins" .) -}}
 
+{{- if .Values.tracing.enabled }}
+  {{- $_ := set $autoEnv "KONG_TRACING_INSTRUMENTATIONS" "all" -}}
+  {{- $_ := set $autoEnv "KONG_TRACING_SAMPLING_RATE" .Values.tracing.samplingRate -}}
+{{- end -}}
+
 {{/*
     ====== USER-SET ENVIRONMENT VARIABLES ======
 */}}
@@ -751,6 +779,9 @@ sidecar.istio.io/proxyMemory: {{ .Values.istio.sidecar.resources.requests.memory
 {{- end }}
 {{- if .Values.extraTrafficExcludeOutboundPorts }}
 {{- $ports = append $ports .Values.extraTrafficExcludeOutboundPorts }}
+{{- end }}
+{{- if .Values.tracing.enabled }}
+{{- $ports = append $ports 4318 }}
 {{- end }}
 {{- if $ports }}
 {{- join "," $ports }}

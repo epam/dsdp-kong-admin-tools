@@ -1,0 +1,19 @@
+{{- if .Values.certificate.sentinel.enabled }}
+{{- $suffix := printf "-sentinel.%s.%s" .Release.Namespace .Values.clusterName }}
+{{- $releaseNameMaxLength := int (sub 64 (len $suffix)) }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ printf "%s-sentinel" (include "kong.fullname" . | trunc 54 | trimSuffix "-") }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kong.metaLabels" . | nindent 4 }}
+spec:
+  secretName: {{ include "kong-admin-tools.certificate.sentinelSecretName" . }}
+  commonName: {{ printf "%s%s" (trimAll "-" (trunc $releaseNameMaxLength .Release.Name)) $suffix }}
+  usages:
+    - client auth
+  issuerRef:
+    name: {{ .Values.certificate.issuerName }}
+    kind: ClusterIssuer
+{{- end }}

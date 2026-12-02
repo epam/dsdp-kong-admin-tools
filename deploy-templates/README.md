@@ -36,6 +36,8 @@ The Cloud-Native Ingress and API-management
 | admin.tls.parameters[0] | string | `"http2"` |  |
 | admin.tls.servicePort | int | `8444` |  |
 | admin.type | string | `"NodePort"` |  |
+| certificate.issuerName | string | `""` |  |
+| certificate.sentinel.enabled | bool | `false` |  |
 | cluster.annotations | object | `{}` |  |
 | cluster.enabled | bool | `false` |  |
 | cluster.externalIPs | list | `[]` |  |
@@ -72,7 +74,7 @@ The Cloud-Native Ingress and API-management
 | env.log_level | string | `"warn"` |  |
 | env.nginx_http_client_header_buffer_size | string | `"256k"` |  |
 | env.nginx_http_large_client_header_buffers | string | `"16 512k"` |  |
-| env.nginx_main_env | string | `"REDIS_AUTH_SECRET; env OIDC_SESSION_SECRET"` |  |
+| env.nginx_main_env | string | `"REDIS_AUTH_SECRET; env REDIS_AUTH_USER; env REDIS_USE_TLS; env REDIS_SSL_VERIFY; env REDIS_SSL_CA_CERT; env REDIS_USE_MTLS; env REDIS_SSL_CERT; env REDIS_SSL_KEY; env OIDC_SESSION_SECRET"` |  |
 | env.nginx_proxy_proxy_buffer_size | string | `"1024k"` |  |
 | env.nginx_proxy_proxy_buffers | string | `"8 512k"` |  |
 | env.nginx_proxy_proxy_busy_buffers_size | string | `"2048k"` |  |
@@ -82,11 +84,12 @@ The Cloud-Native Ingress and API-management
 | env.prefix | string | `"/kong_prefix/"` |  |
 | env.proxy_access_log | string | `"off"` |  |
 | env.proxy_error_log | string | `"/dev/stderr"` |  |
+| env.vaults | string | `"env"` |  |
 | eso.secretStore.kind | string | `"ClusterSecretStore"` |  |
 | eso.secretStore.name | string | `"vault"` |  |
 | extraConfigMaps | list | `[]` |  |
 | extraSecrets | list | `[]` |  |
-| extraTrafficExcludeOutboundPorts | string | `"6379,9097,1337"` |  |
+| extraTrafficExcludeOutboundPorts | string | `"6379,6380,9097,1337"` |  |
 | global.deploymentStrategy | string | `"RollingUpdate"` |  |
 | global.imagePullSecrets | list | `[]` |  |
 | global.imageRegistry | string | `""` |  |
@@ -139,6 +142,9 @@ The Cloud-Native Ingress and API-management
 | migrations.jobAnnotations | object | `{}` |  |
 | migrations.postUpgrade | bool | `true` |  |
 | migrations.preUpgrade | bool | `true` |  |
+| networkPolicy.enabled | bool | `true` |  |
+| networkPolicy.extraIngressFrom | list | `[]` |  |
+| networkPolicy.ingressFrom[0].podSelector.matchLabels.app | string | `"istio-ingressgateway"` |  |
 | nodeSelector | object | `{}` |  |
 | plugins.additional[0] | string | `"cors"` |  |
 | plugins.additional[1] | string | `"oidc"` |  |
@@ -227,12 +233,21 @@ The Cloud-Native Ingress and API-management
 | sentinel.port | int | `26379` |  |
 | sentinel.secret | string | `"redis-auth"` |  |
 | sentinel.ssl.enabled | bool | `false` |  |
+| sentinel.ssl.mtls.certSecret | string | `"redis-mtls-certs"` |  |
+| sentinel.ssl.mtls.enabled | bool | `false` |  |
+| sentinel.ssl.verify | bool | `false` |  |
 | serviceMonitor.enabled | bool | `false` |  |
 | serviceMonitor.interval | string | `"15s"` |  |
+| serviceMonitor.kiali.enabled | bool | `false` |  |
+| serviceMonitor.kiali.interval | string | `"15s"` |  |
+| serviceMonitor.kiali.port | int | `15090` |  |
+| serviceMonitor.kiali.scrapePath | string | `"/stats/prometheus"` |  |
 | status.http.containerPort | int | `8100` |  |
 | status.http.enabled | bool | `true` |  |
 | status.tls.containerPort | int | `8543` |  |
 | status.tls.enabled | bool | `false` |  |
 | tolerations | list | `[]` |  |
+| tracing.enabled | bool | `false` |  |
+| tracing.samplingRate | string | `"1.0"` |  |
 | updateStrategy | object | `{}` |  |
 | waitImage | object | `{"pullPolicy":"IfNotPresent","repository":"bash","tag":5}` | --------------------------------------------------------------------------- |

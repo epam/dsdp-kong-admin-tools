@@ -11,11 +11,23 @@ metadata:
   {{- end }}
 spec:
   endpoints:
-  - targetPort: metrics
+  - port: metrics
+    path: /metrics
     scheme: http
+    metricRelabelings:
+      - sourceLabels: [__name__]
+        regex: "kong_.*"
+        action: keep
     {{- if .Values.serviceMonitor.interval }}
     interval: {{ .Values.serviceMonitor.interval }}
     {{- end }}
+  {{- if .Values.serviceMonitor.kiali.enabled }}
+  - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    interval: {{ .Values.serviceMonitor.kiali.interval }}
+    path: {{ .Values.serviceMonitor.kiali.scrapePath }}
+    scheme: http
+    targetPort: {{ .Values.serviceMonitor.kiali.port }}
+  {{- end }}
   jobLabel: {{ .Release.Name }}
   namespaceSelector:
     matchNames:
